@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Tracker | Mijan Pradhan</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 30px 15px;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: #1e293b;
+      padding: 25px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+    h1 {
+      text-align: center;
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-bottom: 22px;
+    }
+    .balance-box {
+      background: #0f172a;
+      padding: 18px;
+      border-radius: 10px;
+      text-align: center;
+      margin-bottom: 20px;
+      border: 1px solid #334155;
+    }
+    .balance-box p {
+      color: #94a3b8;
+      font-size: 0.9rem;
+    }
+    .balance-box h2 {
+      font-size: 2rem;
+      margin-top: 6px;
+      color: #38bdf8;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 22px;
+    }
+    .summary-card {
+      background: #0f172a;
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+      border: 1px solid #334155;
+    }
+    .summary-card p {
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+    .summary-card h3 {
+      margin-top: 5px;
+      font-size: 1.3rem;
+    }
+    .income-text {
+      color: #22c55e;
+    }
+    .expense-text {
+      color: #ef4444;
+    }
+    form {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 25px;
+    }
+    input, select, button {
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      font-size: 1rem;
+    }
+    input, select {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    button.add-btn {
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+    }
+    button.add-btn:hover {
+      background: #0ea5e9;
+    }
+    h3.history-title {
+      margin-bottom: 12px;
+      color: #e2e8f0;
+      font-size: 1.1rem;
+    }
+    ul.transaction-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item {
+      background: #0f172a;
+      padding: 12px 14px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-left: 4px solid #38bdf8;
+    }
+    .item.income {
+      border-left-color: #22c55e;
+    }
+    .item.expense {
+      border-left-color: #ef4444;
+    }
+    .item-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .delete-btn {
+      background: #ef4444;
+      color: #fff;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>Expense Tracker</h1>
+    <p class="subtitle">Track your income, expenses, and balance easily</p>
+
+    <div class="balance-box">
+      <p>Current Balance</p>
+      <h2 id="balance">₹0</h2>
+    </div>
+
+    <div class="summary">
+      <div class="summary-card">
+        <p>Total Income</p>
+        <h3 class="income-text" id="total-income">+₹0</h3>
+      </div>
+      <div class="summary-card">
+        <p>Total Expense</p>
+        <h3 class="expense-text" id="total-expense">-₹0</h3>
+      </div>
+    </div>
+
+    <form id="transaction-form">
+      <input type="text" id="title" placeholder="Title (e.g. Salary, Groceries, Bus Fare)" required />
+      <input type="number" id="amount" placeholder="Amount in ₹" min="1" step="any" required />
+      <select id="type">
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+      </select>
+      <button type="submit" class="add-btn">Add Transaction</button>
+    </form>
+
+    <h3 class="history-title">Transaction History</h3>
+    <ul class="transaction-list" id="transaction-list"></ul>
+  </div>
+
+  <script>
+    const form = document.getElementById('transaction-form');
+    const titleInput = document.getElementById('title');
+    const amountInput = document.getElementById('amount');
+    const typeInput = document.getElementById('type');
+    const listEl = document.getElementById('transaction-list');
+    const balanceEl = document.getElementById('balance');
+    const incomeEl = document.getElementById('total-income');
+    const expenseEl = document.getElementById('total-expense');
+
+    let transactions = JSON.parse(localStorage.getItem('expenseTrackerItems')) || [];
+
+    function saveAndRender() {
+      localStorage.setItem('expenseTrackerItems', JSON.stringify(transactions));
+      renderTransactions();
+    }
+
+    function renderTransactions() {
+      listEl.innerHTML = '';
+
+      let income = 0;
+      let expense = 0;
+
+      transactions.forEach((item) => {
+        if (item.type === 'income') {
+          income += item.amount;
+        } else {
+          expense += item.amount;
+        }
+
+        const li = document.createElement('li');
+        li.className = item ${item.type};
+        const sign = item.type === 'income' ? '+' : '-';
+
+        li.innerHTML = `
+          <span>${item.title}</span>
+          <div class="item-right">
+            <strong class="${item.type === 'income' ? 'income-text' : 'expense-text'}">${sign}₹${item.amount}</strong>
+            <button class="delete-btn" onclick="deleteTransaction(${item.id})">✕</button>
+          </div>
+        `;
+        listEl.appendChild(li);
+      });
+
+      const balance = income - expense;
+      balanceEl.textContent = ${balance < 0 ? '-' : ''}₹${Math.abs(balance)};
+      incomeEl.textContent = +₹${income};
+      expenseEl.textContent = -₹${expense};
+    }
+
+    function deleteTransaction(id) {
+      transactions = transactions.filter((item) => item.id !== id);
+      saveAndRender();
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const title = titleInput.value.trim();
+      const amount = parseFloat(amountInput.value);
+      const type = typeInput.value;
+
+      if (!title || isNaN(amount) || amount <= 0) return;
+
+      transactions.unshift({
+        id: Date.now(),
+        title,
+        amount,
+        type
+      });
+
+      titleInput.value = '';
+      amountInput.value = '';
+      saveAndRender();
+    });
+
+    renderTransactions();
+  </script>
+
+</body>
+</html>
