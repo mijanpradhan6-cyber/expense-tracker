@@ -172,7 +172,7 @@
 
     <form id="transaction-form">
       <input type="text" id="title" placeholder="Title (e.g. Salary, Groceries, Bus Fare)" required />
-      <input type="number" id="amount" placeholder="Amount in ₹" min="1" step="any" required />
+      <input type="number" id="amount" placeholder="Amount in ₹" min="0.01" step="any" required />
       <select id="type">
         <option value="expense">Expense</option>
         <option value="income">Income</option>
@@ -185,81 +185,104 @@
   </div>
 
   <script>
-    const form = document.getElementById('transaction-form');
-    const titleInput = document.getElementById('title');
-    const amountInput = document.getElementById('amount');
-    const typeInput = document.getElementById('type');
-    const listEl = document.getElementById('transaction-list');
-    const balanceEl = document.getElementById('balance');
-    const incomeEl = document.getElementById('total-income');
-    const expenseEl = document.getElementById('total-expense');
+    (function () {
+      const form = document.getElementById('transaction-form');
+      const titleInput = document.getElementById('title');
+      const amountInput = document.getElementById('amount');
+      const typeInput = document.getElementById('type');
+      const listEl = document.getElementById('transaction-list');
+      const balanceEl = document.getElementById('balance');
+      const incomeEl = document.getElementById('total-income');
+      const expenseEl = document.getElementById('total-expense');
 
-    let transactions = JSON.parse(localStorage.getItem('expenseTrackerItems')) || [];
+      let transactions = [];
+      try {
+        transactions = JSON.parse(localStorage.getItem('expenseTrackerItems')) || [];
+        if (!Array.isArray(transactions)) transactions = [];
+      } catch (err) {
+        transactions = [];
+      }
 
-    function saveAndRender() {
-      localStorage.setItem('expenseTrackerItems', JSON.stringify(transactions));
-      renderTransactions();
-    }
-
-    function renderTransactions() {
-      listEl.innerHTML = '';
-
-      let income = 0;
-      let expense = 0;
-
-      transactions.forEach((item) => {
-        if (item.type === 'income') {
-          income += item.amount;
-        } else {
-          expense += item.amount;
+      function saveAndRender() {
+        try {
+          localStorage.setItem('expenseTrackerItems', JSON.stringify(transactions));
+        } catch (err) {
+          // Ignore storage quota errors
         }
+        renderTransactions();
+      }
 
-        const li = document.createElement('li');
-        li.className = item ${item.type};
-        const sign = item.type === 'income' ? '+' : '-';
+      function renderTransactions() {
+        listEl.innerHTML = '';
 
-        li.innerHTML = `
-          <span>${item.title}</span>
-          <div class="item-right">
-            <strong class="${item.type === 'income' ? 'income-text' : 'expense-text'}">${sign}₹${item.amount}</strong>
-            <button class="delete-btn" onclick="deleteTransaction(${item.id})">✕</button>
-          </div>
-        `;
-        listEl.appendChild(li);
+        let income = 0;
+        let expense = 0;
+
+        transactions.forEach((item) => {
+          const amt = Number(item.amount) || 0;
+          if (item.type === 'income') {
+            income += amt;
+          } else {
+            expense += amt;
+          }
+
+          const li = document.createElement('li');
+          li.className = item ${item.type === 'income' ? 'income' : 'expense'};
+
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = item.title;
+
+          const rightDiv = document.createElement('div');
+          rightDiv.className = 'item-right';
+
+          const amountStrong = document.createElement('strong');
+          amountStrong.className = item.type === 'income' ? 'income-text' : 'expense-text';
+          amountStrong.textContent = ${item.type === 'income' ? '+' : '-'}₹${amt};
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'delete-btn';
+          delBtn.type = 'button';
+          delBtn.textContent = '✕';
+          delBtn.addEventListener('click', function () {
+            transactions = transactions.filter((t) => t.id !== item.id);
+            saveAndRender();
+          });
+
+          rightDiv.appendChild(amountStrong);
+          rightDiv.appendChild(delBtn);
+          li.appendChild(titleSpan);
+          li.appendChild(rightDiv);
+          listEl.appendChild(li);
+        });
+
+        const balance = income - expense;
+        balanceEl.textContent = ${balance < 0 ? '-' : ''}₹${Math.abs(balance)};
+        incomeEl.textContent = +₹${income};
+        expenseEl.textContent = -₹${expense};
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const title = titleInput.value.trim();
+        const amount = parseFloat(amountInput.value);
+        const type = typeInput.value;
+
+        if (!title || isNaN(amount) || amount <= 0) return;
+
+        transactions.unshift({
+          id: Date.now() + Math.random(),
+          title,
+          amount,
+          type
+        });
+
+        titleInput.value = '';
+        amountInput.value = '';
+        saveAndRender();
       });
 
-      const balance = income - expense;
-      balanceEl.textContent = ${balance < 0 ? '-' : ''}₹${Math.abs(balance)};
-      incomeEl.textContent = +₹${income};
-      expenseEl.textContent = -₹${expense};
-    }
-
-    function deleteTransaction(id) {
-      transactions = transactions.filter((item) => item.id !== id);
-      saveAndRender();
-    }
-
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      const title = titleInput.value.trim();
-      const amount = parseFloat(amountInput.value);
-      const type = typeInput.value;
-
-      if (!title || isNaN(amount) || amount <= 0) return;
-
-      transactions.unshift({
-        id: Date.now(),
-        title,
-        amount,
-        type
-      });
-
-      titleInput.value = '';
-      amountInput.value = '';
-      saveAndRender();
-    });
-
-    renderTransactions();
+      renderTransactions();
+    })();
   </script>
 
 </body>
